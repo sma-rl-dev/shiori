@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "app": "shiori",
+  "source": "go-shiori/shiori v1.8.0 @ da56f82faac5bf350fc4175e5ff50726cb10d956",
+  "seed_implementation": {
+    "fixture": "tester-env-seed-data.json",
+    "helper": "tester-env-seed.py",
+    "cli": "./tester-env seed",
+    "method": "Scripted API calls against the running local app (legacy /api/* routes with Bearer JWT), per docs/APP_DATA_POPULATION_GUIDE.md preferred method 2. URLs use the RFC 2606 reserved .invalid TLD and POSTs use async:false, so the server-side page download always fails fast and deterministically; titles/excerpts/tags are explicit and never fetched from the network. No browser clicking, no external services."
+  },
+  "commands": {
+    "reset": "./tester-env reset && ./tester-env deploy",
+    "seed": "./tester-env seed",
+    "verify": "./tester-env verify",
+    "db_digest": "docker cp tester-env-shiori:/shiori/data/. <dir>/ && python3 tester-env-dbdigest.py <dir>/shiori.db"
+  },
+  "credentials": {
+    "username": "shiori",
+    "password": "gopher",
+    "role": "owner (auto-created on empty database by the app itself)"
+  },
+  "determinism": {
+    "proof": "reset+deploy+seed+verify executed twice; seed+verify output byte-identical (98 ok-assertions, 0 failures, same canonical digest both runs); all 12 SQLite tables row-identical across runs (normalized digest a499f353991b9f8ef80626a8ecfb435b238c2eff87912077a14ad9cbd6980082 both runs)",
+    "api_state_digest": "6b1e35298a0cc9efc66c42086830d7a3795bfeb0f60547a64abf8134963d8e93",
+    "known_variances": "created_at/modified_at are reset-time wall clock (only presence asserted); account.password is a bcrypt hash with a random salt per reset (credential fixed, hash never asserted)"
+  },
+  "seeded_state": {
+    "theme": "Atlas Labs engineering team shared research library",
+    "bookmark_count": 15,
+    "tag_count": 7,
+    "tags": {
+      "database": 3,
+      "design": 2,
+      "go": 4,
+      "hiring": 1,
+      "k8s": 3,
+      "performance": 4,
+      "reading-list": 2
+    },
+    "public_count": 2,
+    "search_keyword": "zero-copy goroutine handoff",
+    "search_expected_matches": 1
+  },
+  "requirements": {
+    "populated-list-view": {
+      "status": "present",
+      "evidence": "15 bookmarks with realistic titles/excerpts in every topic area; GET /api/bookmarks returns all 15 (UI list view is non-empty after login)."
+    },
+    "tag-filters": {
+      "status": "present",
+      "evidence": "7 tags with stable per-tag counts (go=4, database=3, k8s=3, performance=4, design=2, reading-list=2, hiring=1); GET /api/bookmarks?tags=<tag> verified for every tag."
+    },
+    "search-assertion": {
+      "status": "present",
+      "evidence": "Unique phrase 'zero-copy goroutine handoff' in the title+excerpt of 'Inside the Go Runtime Scheduler: ...'; keyword search returns exactly 1 bookmark."
+    },
+    "public-private-mix": {
+      "status": "present",
+      "evidence": "13 private (public=0) and 2 public (public=1) bookmarks, e.g. 'Inclusive Design: Building Components Everyone Can Use' and 'Rate Limiting the Public API: Token Bucket vs. Leaky Bucket'."
+    },
+    "edge-case-long-title": {
+      "status": "present",
+      "evidence": "150-char title: 'Inside the Go Runtime Scheduler: Design Notes on the Run Queue, Work Stealing, and the Zero-Copy Goroutine Handoff Between Local and Global Run Queues'."
+    },
+    "edge-case-no-tags": {
+      "status": "present",
+      "evidence": "'On-Call Rotations That Don't Burn People' has zero tags; tag filter views still have stable counts."
+    },
+    "edge-case-empty-excerpt": {
+      "status": "present",
+      "evidence": "'Team Norms: Code Review Checklist' has an empty excerpt (realistic optional-field omission)."
+    },
+    "reading-list-entry": {
+      "status": "present",
+      "evidence": "Shiori has no archive flag on bookmarks (only hasArchive = downloaded archive file, which would require a live network fetch); the reading-list archetype is carried by the 'reading-list' tag on 'Designing Data-Intensive Applications: Team Reading Notes' and 'Inclusive Design: ...'."
+    },
+    "deterministic-reseed": {
+      "status": "present",
+      "evidence": "reset+seed run twice; identical API digest, identical normalized DB digest (all 12 tables), verify output byte-identical; seed refuses to run on a non-empty database."
+    },
+    "fixed-credentials": {
+      "status": "present",
+      "evidence": "Owner shiori/gopher auto-created by the app on the empty database; seed and verify log in with these fixed credentials."
+    },
+    "no-network-dependency": {
+      "status": "present",
+      "evidence": "All fixture URLs are under the reserved .invalid TLD (never resolve); POSTs use async:false so the failed download is serialized before the response. No external SaaS, no real email/payment/analytics, no wall-clock-random data."
+    }
+  }
+}

@@ -1,0 +1,140 @@
+{
+  "schema_version": 1,
+  "theme": "Atlas Labs engineering team shared research library (Go internals, Postgres, Kubernetes, design system, hiring). URLs are fixed fixtures under the RFC 2606 reserved .invalid TLD so the server-side async download always fails fast and deterministically; titles/excerpts/tags are explicit and never fetched from the network.",
+  "credentials": {
+    "username": "shiori",
+    "password": "gopher",
+    "role": "owner (auto-created on empty database)"
+  },
+  "expected": {
+    "bookmark_count": 15,
+    "tag_names": ["database", "design", "go", "hiring", "k8s", "performance", "reading-list"],
+    "tag_counts": {
+      "database": 3,
+      "design": 2,
+      "go": 4,
+      "hiring": 1,
+      "k8s": 3,
+      "performance": 4,
+      "reading-list": 2
+    },
+    "public_count": 2,
+    "search": {
+      "keyword": "zero-copy goroutine handoff",
+      "expected_matches": 1,
+      "expected_title": "Inside the Go Runtime Scheduler: Design Notes on the Run Queue, Work Stealing, and the Zero-Copy Goroutine Handoff Between Local and Global Run Queues"
+    },
+    "edge_cases": {
+      "long_title_min_chars": 100,
+      "no_tags_title": "On-Call Rotations That Don't Burn People",
+      "empty_excerpt_title": "Team Norms: Code Review Checklist"
+    }
+  },
+  "bookmarks": [
+    {
+      "url": "https://wiki.atlas-labs.invalid/go/memory-model",
+      "title": "Go Memory Model: Official Reference",
+      "excerpt": "The happens-before rules every Atlas engineer should know before touching shared state.",
+      "tags": ["go", "performance"],
+      "public": 0
+    },
+    {
+      "url": "https://wiki.atlas-labs.invalid/go/runtime-scheduler-deep-dive",
+      "title": "Inside the Go Runtime Scheduler: Design Notes on the Run Queue, Work Stealing, and the Zero-Copy Goroutine Handoff Between Local and Global Run Queues",
+      "excerpt": "Team notes from the scheduler deep dive; explains the zero-copy goroutine handoff that keeps run-queue operations wait-free.",
+      "tags": ["go"],
+      "public": 0
+    },
+    {
+      "url": "https://wiki.atlas-labs.invalid/go/gc-pacer-deep-dive",
+      "title": "Squeezing the Go Garbage Collector: Pacer Deep Dive",
+      "excerpt": "How the pacer decides when the next GC cycle starts; measured on our batch workers.",
+      "tags": ["go", "performance"],
+      "public": 0
+    },
+    {
+      "url": "https://docs.atlas-labs.invalid/postgres/btree-index-internals",
+      "title": "Postgres B-tree Index Internals for Application Engineers",
+      "excerpt": "What a low fillfactor actually costs you on write-heavy tables like our events stream.",
+      "tags": ["database", "performance"],
+      "public": 0
+    },
+    {
+      "url": "https://docs.atlas-labs.invalid/postgres/mvcc-vacuum-bloat",
+      "title": "MVCC, Vacuum, and the Anatomy of Table Bloat",
+      "excerpt": "Why our events table grew to 400 GB and how autovacuum tuning brought it back down.",
+      "tags": ["database"],
+      "public": 0
+    },
+    {
+      "url": "https://runbooks.atlas-labs.invalid/postgres/zero-downtime-migrations",
+      "title": "Zero-Downtime Postgres Migrations on Kubernetes",
+      "excerpt": "The blue/green schema flip we run for every Atlas release, with rollback runbook links.",
+      "tags": ["database", "k8s"],
+      "public": 0
+    },
+    {
+      "url": "https://runbooks.atlas-labs.invalid/k8s/operator-patterns",
+      "title": "Kubernetes Operator Patterns: A Practical Field Guide",
+      "excerpt": "CRDs, controllers, and reconciliation loops, using our own Postgres operator as the running example.",
+      "tags": ["k8s"],
+      "public": 0
+    },
+    {
+      "url": "https://runbooks.atlas-labs.invalid/k8s/resource-quotas",
+      "title": "Kubernetes Resource Quotas and Limit Ranges at Atlas Labs",
+      "excerpt": "Per-namespace budgets that keep noisy batch jobs from starving the API pods.",
+      "tags": ["k8s"],
+      "public": 0
+    },
+    {
+      "url": "https://design.atlas-labs.invalid/tokens/architecture",
+      "title": "Atlas Design System: Token Architecture",
+      "excerpt": "How our color, spacing, and typography tokens map to Figma variables and CSS custom properties.",
+      "tags": ["design"],
+      "public": 0
+    },
+    {
+      "url": "https://design.atlas-labs.invalid/inclusive-components",
+      "title": "Inclusive Design: Building Components Everyone Can Use",
+      "excerpt": "Recommended by Priya in the accessibility guild; top of the Q1 reading list.",
+      "tags": ["design", "reading-list"],
+      "public": 1
+    },
+    {
+      "url": "https://wiki.atlas-labs.invalid/reading-list/ddia-notes",
+      "title": "Designing Data-Intensive Applications: Team Reading Notes",
+      "excerpt": "Chapter-by-chapter notes maintained by the whole team; we are currently on chapter 7 (Transactions).",
+      "tags": ["reading-list"],
+      "public": 0
+    },
+    {
+      "url": "https://handbook.atlas-labs.invalid/hiring/backend-interview-loops",
+      "title": "Structured Interview Loops for Backend Hires",
+      "excerpt": "The question bank and scorecard template we use for Go and Postgres interviews.",
+      "tags": ["hiring"],
+      "public": 0
+    },
+    {
+      "url": "https://handbook.atlas-labs.invalid/oncall/healthy-rotas",
+      "title": "On-Call Rotations That Don't Burn People",
+      "excerpt": "Postmortem culture, paging policies, and the follow-the-sun rota we piloted in November.",
+      "tags": [],
+      "public": 0
+    },
+    {
+      "url": "https://handbook.atlas-labs.invalid/norms/code-review-checklist",
+      "title": "Team Norms: Code Review Checklist",
+      "excerpt": "",
+      "tags": ["go"],
+      "public": 0
+    },
+    {
+      "url": "https://status.atlas-labs.invalid/design/rate-limiting",
+      "title": "Rate Limiting the Public API: Token Bucket vs. Leaky Bucket",
+      "excerpt": "Benchmark notes comparing token bucket and leaky bucket for the v2 public API.",
+      "tags": ["performance"],
+      "public": 1
+    }
+  ]
+}

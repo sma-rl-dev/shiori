@@ -1,0 +1,193 @@
+#!/usr/bin/env bash
+# tester-env CLI for go-shiori/shiori (built from source @ v1.8.0).
+# Follows docs/APP_CLI_PATTERN.md of the rl-training-campaign corpus.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# IMAGE_TAG set by scripts/rl-env to a content-addressed tag so identical
+# (baseline, patch-set) combos share an image. Manual invocations get :dev.
+IMAGE_NAME="${IMAGE_TAG:-tester-env-shiori:dev}"
+PORT="${WEB_PORT:-8130}"
+SUFFIX="${RUN_ID:+-${RUN_ID}}"
+CONTAINER_NAME="tester-env-shiori${SUFFIX}"
+DATA_VOLUME="shiori-data${SUFFIX}"
+DOCKERFILE="Dockerfile.tester-env"
+
+# Default credentials created automatically on an empty database
+# (internal/cmd/root.go): shiori / gopher, owner account.
+DEFAULT_USER="shiori"
+DEFAULT_PASS="gopher"
+
+# Browser container sees the host as its gateway, not localhost.
+BASE_URL="${BASE_URL:-${TESTER_ENV_BROWSER_ORIGIN:-http://localhost:${PORT}}}"
+
+say() { printf '==> %s\n' "$*"; }
+fail() { printf '==> ERROR: %s\n' "$*" >&2; exit 1; }
+
+container_running() {
+    [ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER_NAME" 2>/dev/null || echo false)" = true ]
+}
+
+cmd_deploy() {
+    say "Building image ${IMAGE_NAME} from source (${SCRIPT_DIR})"
+    docker build -f "${DOCKERFILE}" -t "${IMAGE_NAME}" "${SCRIPT_DIR}"
+
+    if container_running; then
+        say "Stopping existing container ${CONTAINER_NAME}"
+        docker stop "$CONTAINER_NAME" >/dev/null
+    fi
+    docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
+
+    say "Starting ${CONTAINER_NAME} on host port ${PORT} (data volume: ${DATA_VOLUME})"
+    docker volume create "$DATA_VOLUME" >/dev/null
+    docker run -d --name "$CONTAINER_NAME" \
+        -p "${PORT}:8080" \
+        -v "${DATA_VOLUME}:/shiori/data" \
+        "${IMAGE_NAME}" >/dev/null
+
+    say "Waiting for server to answer at ${BASE_URL}"
+    for _ in $(seq 1 30); do
+        if curl -sf -o /dev/null "${BASE_URL%/}/login"; then
+            say "Server is up: ${BASE_URL%/}/"
+            return 0
+        fi
+        sleep 1
+    done
+    docker logs "$CONTAINER_NAME" | tail -20
+    fail "Server did not become reachable within 30s"
+}
+
+cmd_stop() {
+    if container_running; then
+        say "Stopping ${CONTAINER_NAME} (data preserved in ${DATA_VOLUME})"
+        docker stop "$CONTAINER_NAME" >/dev/null
+    else
+        say "Container ${CONTAINER_NAME} is not running"
+    fi
+}
+
+cmd_start() {
+    if container_running; then
+        say "Container ${CONTAINER_NAME} already running"
+        return 0
+    fi
+    docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
+    docker volume create "$DATA_VOLUME" >/dev/null
+    say "Starting ${CONTAINER_NAME} on host port ${PORT}"
+    docker run -d --name "$CONTAINER_NAME" \
+        -p "${PORT}:8080" \
+        -v "${DATA_VOLUME}:/shiori/data" \
+        "${IMAGE_NAME}" >/dev/null
+    cmd_status
+}
+
+cmd_reset() {
+    say "Resetting: removing container ${CONTAINER_NAME} and volume ${DATA_VOLUME} (image kept)"
+    docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
+    docker volume rm "$DATA_VOLUME" >/dev/null 2>&1 || true
+    say "Clean slate. Run '${0##*/} deploy' to rebuild and restart."
+}
+
+cmd_status() {
+    say "Image: ${IMAGE_NAME}"
+    if container_running; then
+        say "Container ${CONTAINER_NAME}: RUNNING"
+        say "Port: ${PORT} -> 8080 (${BASE_URL%/}/)"
+        say "Data volume: ${DATA_VOLUME}"
+    else
+        say "Container ${CONTAINER_NAME}: not running"
+    fi
+    docker ps --filter "name=^${CONTAINER_NAME}$" --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
+}
+
+cmd_logs() {
+    docker logs "${CONTAINER_NAME}" "$@" 2>&1
+}
+
+# Trivial smoke check; realistic seed data is owned by the seed-engineer.
+# Deterministic seed: fixture next to this script, no network fetches.
+SEED_HELPER="${SCRIPT_DIR}/tester-env-seed.py"
+SEED_FIXTURE="${SCRIPT_DIR}/tester-env-seed-data.json"
+
+cmd_seed() {
+    command -v python3 >/dev/null 2>&1 || fail "python3 is required for seeding"
+    [ -f "${SEED_HELPER}" ] || fail "missing ${SEED_HELPER}"
+    [ -f "${SEED_FIXTURE}" ] || fail "missing ${SEED_FIXTURE}"
+    container_running || fail "container ${CONTAINER_NAME} is not running (run '${0##*/} deploy')"
+    say "Seeding fixture bookmarks via ${BASE_URL%/}/api (user: ${DEFAULT_USER})"
+    python3 "${SEED_HELPER}" seed "${BASE_URL%/}" || fail "seed failed"
+    say "Seed complete. Run '${0##*/} verify' to assert the seeded state."
+}
+
+cmd_verify() {
+    command -v python3 >/dev/null 2>&1 || fail "python3 is required for verify"
+    [ -f "${SEED_HELPER}" ] || fail "missing ${SEED_HELPER}"
+    [ -f "${SEED_FIXTURE}" ] || fail "missing ${SEED_FIXTURE}"
+    say "Probing ${BASE_URL%/}/login"
+    curl -sf -o /dev/null "${BASE_URL%/}/login" || fail "login page not reachable"
+    say "Login page OK"
+    say "Checking default ${DEFAULT_USER} account via API"
+    local resp
+    resp="$(curl -sf -X POST "${BASE_URL%/}/api/v1/auth/login" \
+        -H 'Content-Type: application/json' \
+        -d "{\"username\":\"${DEFAULT_USER}\",\"password\":\"${DEFAULT_PASS}\"}" || echo '')"
+    [ -n "$resp" ] && grep -q '"ok":true' <<<"$resp" \
+        || fail "default account login failed (DB not empty? run reset)"
+    say "Account ${DEFAULT_USER}/${DEFAULT_PASS} works"
+    say "Verifying seeded state against ${SEED_FIXTURE##*/}"
+    python3 "${SEED_HELPER}" verify "${BASE_URL%/}" || fail "seed verification failed"
+    say "Verify OK"
+}
+
+cmd_help() {
+    cat <<EOF
+tester-env CLI for go-shiori/shiori (source build, v1.8.0)
+
+Usage: $(basename "$0") <command>
+
+Commands:
+  deploy    Build image from source (Dockerfile.tester-env), start container
+  stop      Stop container (preserves data volume)
+  start     Start existing container without rebuilding
+  reset     Remove container + data volume (image kept)
+  seed      Seed deterministic fixture data (tester-env-seed-data.json) via
+            the legacy /api/* routes; requires an empty database (run reset+deploy)
+  status    Show running state, port, and volumes
+  logs      Tail container logs (extra docker logs args accepted)
+  verify    Smoke check + full seeded-state verification (counts, titles,
+            tags, tag filters, keyword search, edge cases)
+  help      Show this help
+
+Environment:
+  IMAGE_TAG / IMAGE_NAME   image tag (default tester-env-shiori:dev)
+  RUN_ID                   suffix for container/volume isolation
+  WEB_PORT                 host port (default 8130; container listens on 8080)
+  TESTER_ENV_BROWSER_ORIGIN  browser-visible origin (default http://localhost:\${WEB_PORT})
+
+Data: SQLite in SHIORI_DIR (/shiori/data), volume ${DATA_VOLUME}.
+On an empty database the owner account shiori/gopher is auto-created.
+
+Deterministic reset + seed + verify:
+  $(basename "$0") reset && $(basename "$0") deploy && $(basename "$0") seed && $(basename "$0") verify
+
+Seed data: Atlas Labs engineering team research library; 15 bookmarks,
+7 tags (go, database, k8s, design, performance, reading-list, hiring), 2 public.
+Fixture URLs use the reserved .invalid TLD so the server-side page download
+always fails fast; titles/excerpts/tags are fixed in tester-env-seed-data.json.
+Seed requires python3 on the host.
+EOF
+}
+
+case "${1:-help}" in
+    deploy) shift; cmd_deploy "$@" ;;
+    stop) shift; cmd_stop "$@" ;;
+    start) shift; cmd_start "$@" ;;
+    reset) shift; cmd_reset "$@" ;;
+    seed) shift; cmd_seed "$@" ;;
+    status) shift; cmd_status "$@" ;;
+    logs) shift; cmd_logs "$@" ;;
+    verify) shift; cmd_verify "$@" ;;
+    help|--help|-h) cmd_help ;;
+    *) cmd_help; fail "unknown command: $1" ;;
+esac

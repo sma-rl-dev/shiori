@@ -1,0 +1,39 @@
+# tester-env source build for go-shiori/shiori @ v1.8.0
+# Upstream Dockerfile is a goreleaser artifact wrapper and Dockerfile.compose is
+# dev-only (go run + bind mounts), so we build from source directly.
+#
+# Build: docker build -f Dockerfile.tester-env -t tester-env-shiori:dev .
+
+FROM golang:1.23.6-alpine AS builder
+
+# Mirror upstream Makefile build flags (CGO_ENABLED=0, osusergo,netgo,fts5).
+# fts5 tag only affects the OpenBSD cgo path; linux uses modernc.org/sqlite
+# (pure Go, FTS5 built in).
+ENV CGO_ENABLED=0
+WORKDIR /src
+
+# Dependency-caching layer: survives small source mutations.
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+RUN go build -trimpath -buildvcs=false \
+    -tags "osusergo,netgo,fts5" \
+    -ldflags "-s -w -X main.version=v1.8.0" \
+    -o /out/shiori .
+
+FROM alpine:3.21
+RUN apk add --no-cache ca-certificates tzdata
+
+# SHIORI_DIR is the SQLite database + archive storage root (volume-backed).
+# Deterministic secret key so sessions survive container restarts.
+ENV SHIORI_DIR=/shiori/data \
+    SHIORI_HTTP_PORT=8080 \
+    SHIORI_HTTP_SECRET_KEY=tester-env-shiori-secret
+
+COPY --from=builder /out/shiori /usr/local/bin/shiori
+
+EXPOSE 8080
+VOLUME /shiori/data
+
+CMD ["shiori", "server"]
